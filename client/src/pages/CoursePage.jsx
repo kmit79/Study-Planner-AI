@@ -1,5 +1,40 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Chip,
+  CircularProgress,
+  Container,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  LinearProgress,
+  Paper,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TextField,
+  Typography,
+} from '@mui/material';
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import AddIcon from '@mui/icons-material/Add';
+import SaveIcon from '@mui/icons-material/Save';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
+import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import { apiRequest, clearAuth } from '../api/client';
 import Navbar from '../components/Navbar';
 
@@ -32,6 +67,9 @@ export default function CoursePage() {
   const [dueDate, setDueDate] = useState('');
   const [editingTaskId, setEditingTaskId] = useState(null);
   const [savingTask, setSavingTask] = useState(false);
+
+  // Delete confirmation dialog state
+  const [taskToDelete, setTaskToDelete] = useState(null);
 
   // AI study plan state
   const [goal, setGoal] = useState('');
@@ -153,15 +191,16 @@ export default function CoursePage() {
     }
   }
 
-  async function handleDeleteTask(task) {
-    const confirmed = window.confirm(`למחוק את המשימה "${task.title}"?`);
-    if (!confirmed) return;
-
+  async function handleConfirmDeleteTask() {
+    if (!taskToDelete) return;
+    const target = taskToDelete;
+    setTaskToDelete(null);
     setError('');
+
     try {
-      await apiRequest(`/api/tasks/${task._id}`, { method: 'DELETE' });
-      setTasks((prev) => prev.filter((t) => t._id !== task._id));
-      if (editingTaskId === task._id) {
+      await apiRequest(`/api/tasks/${target._id}`, { method: 'DELETE' });
+      setTasks((prev) => prev.filter((t) => t._id !== target._id));
+      if (editingTaskId === target._id) {
         resetTaskForm();
       }
     } catch (err) {
@@ -251,263 +290,433 @@ export default function CoursePage() {
   }
 
   const completedCount = tasks.filter((t) => t.completed).length;
+  const progressPercent = tasks.length === 0 ? 0 : Math.round((completedCount / tasks.length) * 100);
 
   return (
-    <div className="page">
+    <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
       <Navbar />
-      <main className="container main-content">
-        <div className="breadcrumb">
-          <Link to="/" className="back-link">
-            ← חזרה ללוח הבקרה
-          </Link>
-        </div>
+      <Container maxWidth="lg" sx={{ py: 4 }}>
+        <Stack spacing={3}>
+          <Box>
+            <Button
+              component={RouterLink}
+              to="/"
+              color="inherit"
+              size="small"
+              startIcon={<ArrowForwardIcon />}
+            >
+              חזרה ללוח הבקרה
+            </Button>
+          </Box>
 
-        {error && <div className="alert alert-error">{error}</div>}
+          {error && <Alert severity="error">{error}</Alert>}
 
-        {loading ? (
-          <p className="muted">טוען נתוני קורס...</p>
-        ) : !course ? (
-          <div className="card section">
-            <p className="muted">לא ניתן להציג קורס זה.</p>
-          </div>
-        ) : (
-          <>
-            <section className="course-header">
-              <div>
-                <h1 className="page-title">{course.name}</h1>
-                {course.description && <p className="muted">{course.description}</p>}
-              </div>
-              <div className="badge-summary">
-                {completedCount} / {tasks.length} משימות הושלמו
-              </div>
-            </section>
-
-            <section className="card section">
-              <h2 className="section-title">
-                {editingTaskId ? 'עריכת משימה' : 'הוספת משימה חדשה'}
-              </h2>
-              <form onSubmit={handleSubmitTask} className="form form-inline">
-                <label className="field">
-                  <span>כותרת</span>
-                  <input
-                    type="text"
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    placeholder="לדוגמה: תרגול מערכים"
-                    required
-                  />
-                </label>
-                <label className="field field-grow">
-                  <span>תיאור</span>
-                  <input
-                    type="text"
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder="מה צריך לבצע (לא חובה)"
-                  />
-                </label>
-                <label className="field">
-                  <span>תאריך יעד</span>
-                  <input
-                    type="date"
-                    value={dueDate}
-                    onChange={(e) => setDueDate(e.target.value)}
-                    required
-                  />
-                </label>
-                <div className="form-actions">
-                  <button type="submit" className="btn btn-primary" disabled={savingTask}>
-                    {savingTask ? 'שומר...' : editingTaskId ? 'עדכון משימה' : 'הוספת משימה'}
-                  </button>
-                  {editingTaskId && (
-                    <button type="button" className="btn btn-secondary" onClick={resetTaskForm}>
-                      ביטול
-                    </button>
-                  )}
-                </div>
-              </form>
-            </section>
-
-            <section className="card section">
-              <h2 className="section-title">משימות הקורס</h2>
-              {tasks.length === 0 ? (
-                <p className="muted">אין עדיין משימות בקורס זה. הוסיפו משימה ידנית או בעזרת AI.</p>
-              ) : (
-                <div className="table-wrap">
-                  <table className="table">
-                    <thead>
-                      <tr>
-                        <th>מצב</th>
-                        <th>כותרת</th>
-                        <th>תיאור</th>
-                        <th>תאריך יעד</th>
-                        <th>פעולות</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {tasks.map((task) => (
-                        <tr key={task._id} className={task.completed ? 'row-completed' : ''}>
-                          <td>
-                            <span
-                              className={`status-badge ${
-                                task.completed ? 'status-done' : 'status-open'
-                              }`}
-                            >
-                              {task.completed ? 'הושלמה' : 'פתוחה'}
-                            </span>
-                          </td>
-                          <td className="font-medium task-title-cell">{task.title}</td>
-                          <td className="muted">{task.description || '—'}</td>
-                          <td>{formatDate(task.dueDate)}</td>
-                          <td>
-                            <div className="row-actions">
-                              <button
-                                type="button"
-                                className="btn btn-secondary btn-sm"
-                                onClick={() => handleToggleComplete(task)}
-                              >
-                                {task.completed ? 'סמן כפתוחה' : 'סמן כהושלמה'}
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-secondary btn-sm"
-                                onClick={() => startEditTask(task)}
-                              >
-                                עריכה
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-danger btn-sm"
-                                onClick={() => handleDeleteTask(task)}
-                              >
-                                מחיקה
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
-
-            <section className="card section ai-section">
-              <h2 className="section-title">יצירת תוכנית לימודים באמצעות AI</h2>
-              <p className="muted section-subtitle">
-                הזינו יעד לימודי ומספר שעות פנויות, וקבלו הצעות מסודרות. ההצעות אינן נשמרות אוטומטית —
-                תוכלו לבחור אילו מהן להוסיף כמשימות.
-              </p>
-
-              <form onSubmit={handleGeneratePlan} className="form form-inline">
-                <label className="field field-grow">
-                  <span>יעד לימודי</span>
-                  <input
-                    type="text"
-                    value={goal}
-                    onChange={(e) => setGoal(e.target.value)}
-                    placeholder="לדוגמה: הכנה למבחן על פונקציות ומערכים"
-                    required
-                  />
-                </label>
-                <label className="field field-hours">
-                  <span>שעות פנויות</span>
-                  <input
-                    type="number"
-                    min="0.5"
-                    step="0.5"
-                    value={hours}
-                    onChange={(e) => setHours(e.target.value)}
-                    placeholder="5"
-                    required
-                  />
-                </label>
-                <div className="form-actions">
-                  <button type="submit" className="btn btn-primary" disabled={aiLoading}>
-                    {aiLoading ? 'יוצר תוכנית...' : 'צור תוכנית לימודים'}
-                  </button>
-                </div>
-              </form>
-
-              {aiLoading && (
-                <div className="alert alert-info">מייצר עבורך תוכנית לימודים מותאמת...</div>
-              )}
-
-              {aiError && (
-                <div className="alert alert-error alert-with-action">
-                  <span>{aiError}</span>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => handleGeneratePlan()}
-                    disabled={aiLoading}
+          {loading ? (
+            <Stack alignItems="center" sx={{ py: 6 }}>
+              <CircularProgress />
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
+                טוען נתוני קורס...
+              </Typography>
+            </Stack>
+          ) : !course ? (
+            <Card>
+              <CardContent>
+                <Typography color="text.secondary">לא ניתן להציג קורס זה.</Typography>
+              </CardContent>
+            </Card>
+          ) : (
+            <>
+              {/* Course Header */}
+              <Card>
+                <CardContent sx={{ p: 3 }}>
+                  <Stack
+                    direction={{ xs: 'column', sm: 'row' }}
+                    justifyContent="space-between"
+                    alignItems={{ xs: 'flex-start', sm: 'center' }}
+                    spacing={2}
                   >
-                    נסה שוב
-                  </button>
-                </div>
-              )}
+                    <Box>
+                      <Typography variant="h4" component="h1">
+                        {course.name}
+                      </Typography>
+                      {course.description && (
+                        <Typography variant="body1" color="text.secondary" sx={{ mt: 0.5 }}>
+                          {course.description}
+                        </Typography>
+                      )}
+                    </Box>
+                    <Stack spacing={0.75} sx={{ minWidth: 180 }}>
+                      <Stack direction="row" justifyContent="space-between" alignItems="center">
+                        <Chip
+                          size="small"
+                          color={progressPercent === 100 && tasks.length > 0 ? 'success' : 'primary'}
+                          label={`${completedCount} / ${tasks.length} משימות הושלמו`}
+                        />
+                        <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+                          {progressPercent}%
+                        </Typography>
+                      </Stack>
+                      <LinearProgress
+                        variant="determinate"
+                        value={progressPercent}
+                        sx={{ height: 6, borderRadius: 3 }}
+                      />
+                    </Stack>
+                  </Stack>
+                </CardContent>
+              </Card>
 
-              {suggestions.length > 0 && (
-                <div className="suggestions-list">
-                  <h3 className="suggestions-heading">הצעות מוצעות (לפי סדר עבודה מומלץ)</h3>
-                  {suggestions.map((item, index) => (
-                    <div key={`${item.title}-${index}`} className="suggestion-item">
-                      <div className="suggestion-content">
-                        <div className="suggestion-title-row">
-                          <strong>
-                            {index + 1}. {item.title}
-                          </strong>
-                          <span className="hours-pill">{item.estimatedHours} שעות</span>
-                        </div>
-                        <p className="muted">{item.description}</p>
-                      </div>
-
-                      <div className="suggestion-actions">
-                        {selectedSuggestionIdx === index ? (
-                          <div className="suggestion-date-picker">
-                            <input
-                              type="date"
-                              value={suggestionDueDate}
-                              onChange={(e) => setSuggestionDueDate(e.target.value)}
-                              aria-label="תאריך יעד למשימה"
-                            />
-                            <button
-                              type="button"
-                              className="btn btn-primary btn-sm"
-                              disabled={addingSuggestion}
-                              onClick={() => handleConfirmAddSuggestion(item, index)}
-                            >
-                              {addingSuggestion ? 'מוסיף...' : 'שמירה'}
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-sm"
-                              onClick={() => {
-                                setSelectedSuggestionIdx(null);
-                                setSuggestionDueDate('');
-                              }}
-                            >
-                              ביטול
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => openAddSuggestion(index)}
-                          >
-                            הוספה
-                          </button>
+              {/* Add / Edit Task Form */}
+              <Card>
+                <CardContent sx={{ p: 3 }}>
+                  <Typography variant="h6" gutterBottom>
+                    {editingTaskId ? 'עריכת משימה' : 'הוספת משימה חדשה'}
+                  </Typography>
+                  <Box component="form" onSubmit={handleSubmitTask}>
+                    <Stack
+                      direction={{ xs: 'column', md: 'row' }}
+                      spacing={2}
+                      alignItems={{ xs: 'stretch', md: 'center' }}
+                    >
+                      <TextField
+                        label="כותרת"
+                        value={title}
+                        onChange={(e) => setTitle(e.target.value)}
+                        placeholder="לדוגמה: תרגול מערכים"
+                        required
+                        size="small"
+                        sx={{ minWidth: { md: 220 } }}
+                      />
+                      <TextField
+                        label="תיאור"
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
+                        placeholder="מה צריך לבצע (לא חובה)"
+                        size="small"
+                        fullWidth
+                      />
+                      <TextField
+                        label="תאריך יעד"
+                        type="date"
+                        value={dueDate}
+                        onChange={(e) => setDueDate(e.target.value)}
+                        required
+                        size="small"
+                        slotProps={{ inputLabel: { shrink: true } }}
+                        sx={{ minWidth: { md: 170 } }}
+                      />
+                      <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+                        <Button
+                          type="submit"
+                          variant="contained"
+                          disabled={savingTask}
+                          startIcon={editingTaskId ? <SaveIcon /> : <AddIcon />}
+                        >
+                          {savingTask
+                            ? 'שומר...'
+                            : editingTaskId
+                            ? 'עדכון משימה'
+                            : 'הוספת משימה'}
+                        </Button>
+                        {editingTaskId && (
+                          <Button variant="outlined" color="inherit" onClick={resetTaskForm}>
+                            ביטול
+                          </Button>
                         )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-          </>
-        )}
-      </main>
-    </div>
+                      </Stack>
+                    </Stack>
+                  </Box>
+                </CardContent>
+              </Card>
+
+              {/* Tasks Table */}
+              <Card>
+                <CardContent sx={{ p: 3 }}>
+                  <Typography variant="h6" gutterBottom>
+                    משימות הקורס
+                  </Typography>
+                  {tasks.length === 0 ? (
+                    <Box sx={{ py: 4, textAlign: 'center' }}>
+                      <Typography color="text.secondary">
+                        אין עדיין משימות בקורס זה. הוסיפו משימה ידנית או בעזרת AI.
+                      </Typography>
+                    </Box>
+                  ) : (
+                    <TableContainer>
+                      <Table>
+                        <TableHead>
+                          <TableRow>
+                            <TableCell>מצב</TableCell>
+                            <TableCell>כותרת</TableCell>
+                            <TableCell>תיאור</TableCell>
+                            <TableCell>תאריך יעד</TableCell>
+                            <TableCell align="left">פעולות</TableCell>
+                          </TableRow>
+                        </TableHead>
+                        <TableBody>
+                          {tasks.map((task) => (
+                            <TableRow
+                              key={task._id}
+                              hover
+                              sx={{ bgcolor: task.completed ? 'rgba(240, 253, 244, 0.5)' : 'inherit' }}
+                            >
+                              <TableCell>
+                                <Chip
+                                  size="small"
+                                  label={task.completed ? 'הושלמה' : 'פתוחה'}
+                                  color={task.completed ? 'success' : 'warning'}
+                                  icon={
+                                    task.completed ? (
+                                      <CheckCircleOutlineIcon />
+                                    ) : (
+                                      <RadioButtonUncheckedIcon />
+                                    )
+                                  }
+                                />
+                              </TableCell>
+                              <TableCell
+                                sx={{
+                                  fontWeight: 600,
+                                  textDecoration: task.completed ? 'line-through' : 'none',
+                                  color: task.completed ? 'text.secondary' : 'text.primary',
+                                }}
+                              >
+                                {task.title}
+                              </TableCell>
+                              <TableCell sx={{ color: 'text.secondary' }}>
+                                {task.description || '—'}
+                              </TableCell>
+                              <TableCell>{formatDate(task.dueDate)}</TableCell>
+                              <TableCell align="left">
+                                <Stack direction="row" spacing={1} justifyContent="flex-end">
+                                  <Button
+                                    variant="outlined"
+                                    color={task.completed ? 'inherit' : 'success'}
+                                    size="small"
+                                    onClick={() => handleToggleComplete(task)}
+                                  >
+                                    {task.completed ? 'סמן כפתוחה' : 'סמן כהושלמה'}
+                                  </Button>
+                                  <Button
+                                    variant="outlined"
+                                    color="inherit"
+                                    size="small"
+                                    startIcon={<EditOutlinedIcon fontSize="small" />}
+                                    onClick={() => startEditTask(task)}
+                                    sx={{ borderColor: 'divider' }}
+                                  >
+                                    עריכה
+                                  </Button>
+                                  <Button
+                                    variant="outlined"
+                                    color="error"
+                                    size="small"
+                                    startIcon={<DeleteOutlineIcon fontSize="small" />}
+                                    onClick={() => setTaskToDelete(task)}
+                                  >
+                                    מחיקה
+                                  </Button>
+                                </Stack>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </TableContainer>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* AI Study Plan Section */}
+              <Card sx={{ borderTop: '4px solid', borderTopColor: 'primary.main' }}>
+                <CardContent sx={{ p: 3 }}>
+                  <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.5 }}>
+                    <AutoAwesomeIcon color="primary" />
+                    <Typography variant="h6">יצירת תוכנית לימודים באמצעות AI</Typography>
+                  </Stack>
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5 }}>
+                    הזינו יעד לימודי ומספר שעות פנויות, וקבלו הצעות מסודרות. ההצעות אינן נשמרות
+                    אוטומטית — תוכלו לבחור אילו מהן להוסיף כמשימות.
+                  </Typography>
+
+                  <Box component="form" onSubmit={handleGeneratePlan}>
+                    <Stack
+                      direction={{ xs: 'column', md: 'row' }}
+                      spacing={2}
+                      alignItems={{ xs: 'stretch', md: 'center' }}
+                    >
+                      <TextField
+                        label="יעד לימודי"
+                        value={goal}
+                        onChange={(e) => setGoal(e.target.value)}
+                        placeholder="לדוגמה: הכנה למבחן על פונקציות ומערכים"
+                        required
+                        size="small"
+                        fullWidth
+                      />
+                      <TextField
+                        label="שעות פנויות"
+                        type="number"
+                        value={hours}
+                        onChange={(e) => setHours(e.target.value)}
+                        placeholder="5"
+                        required
+                        size="small"
+                        slotProps={{ htmlInput: { min: 0.5, step: 0.5 } }}
+                        sx={{ minWidth: { md: 140 } }}
+                      />
+                      <Button
+                        type="submit"
+                        variant="contained"
+                        disabled={aiLoading}
+                        startIcon={
+                          aiLoading ? (
+                            <CircularProgress size={16} color="inherit" />
+                          ) : (
+                            <AutoAwesomeIcon />
+                          )
+                        }
+                        sx={{ flexShrink: 0 }}
+                      >
+                        {aiLoading ? 'יוצר תוכנית...' : 'צור תוכנית לימודים'}
+                      </Button>
+                    </Stack>
+                  </Box>
+
+                  {aiLoading && (
+                    <Box sx={{ mt: 2 }}>
+                      <Alert severity="info" sx={{ mb: 1 }}>
+                        מייצר עבורך תוכנית לימודים מותאמת...
+                      </Alert>
+                      <LinearProgress />
+                    </Box>
+                  )}
+
+                  {aiError && (
+                    <Alert
+                      severity="error"
+                      sx={{ mt: 2 }}
+                      action={
+                        <Button
+                          color="inherit"
+                          size="small"
+                          onClick={() => handleGeneratePlan()}
+                          disabled={aiLoading}
+                        >
+                          נסה שוב
+                        </Button>
+                      }
+                    >
+                      {aiError}
+                    </Alert>
+                  )}
+
+                  {suggestions.length > 0 && (
+                    <Box sx={{ mt: 3 }}>
+                      <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 1.5 }}>
+                        הצעות מוצעות (לפי סדר עבודה מומלץ)
+                      </Typography>
+                      <Stack spacing={1.5}>
+                        {suggestions.map((item, index) => (
+                          <Paper
+                            key={`${item.title}-${index}`}
+                            variant="outlined"
+                            sx={{ p: 2, bgcolor: '#f8fafc' }}
+                          >
+                            <Stack
+                              direction={{ xs: 'column', sm: 'row' }}
+                              justifyContent="space-between"
+                              alignItems={{ xs: 'flex-start', sm: 'center' }}
+                              spacing={2}
+                            >
+                              <Box sx={{ flex: 1 }}>
+                                <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+                                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                                    {index + 1}. {item.title}
+                                  </Typography>
+                                  <Chip
+                                    size="small"
+                                    color="primary"
+                                    variant="outlined"
+                                    icon={<AccessTimeIcon fontSize="small" />}
+                                    label={`${item.estimatedHours} שעות`}
+                                  />
+                                </Stack>
+                                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                                  {item.description}
+                                </Typography>
+                              </Box>
+
+                              {selectedSuggestionIdx === index ? (
+                                <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+                                  <TextField
+                                    type="date"
+                                    size="small"
+                                    label="תאריך יעד"
+                                    value={suggestionDueDate}
+                                    onChange={(e) => setSuggestionDueDate(e.target.value)}
+                                    slotProps={{ inputLabel: { shrink: true } }}
+                                  />
+                                  <Button
+                                    variant="contained"
+                                    size="small"
+                                    disabled={addingSuggestion}
+                                    onClick={() => handleConfirmAddSuggestion(item, index)}
+                                  >
+                                    {addingSuggestion ? 'מוסיף...' : 'שמירה'}
+                                  </Button>
+                                  <Button
+                                    variant="outlined"
+                                    color="inherit"
+                                    size="small"
+                                    onClick={() => {
+                                      setSelectedSuggestionIdx(null);
+                                      setSuggestionDueDate('');
+                                    }}
+                                  >
+                                    ביטול
+                                  </Button>
+                                </Stack>
+                              ) : (
+                                <Button
+                                  variant="outlined"
+                                  size="small"
+                                  startIcon={<AddIcon fontSize="small" />}
+                                  onClick={() => openAddSuggestion(index)}
+                                >
+                                  הוספה
+                                </Button>
+                              )}
+                            </Stack>
+                          </Paper>
+                        ))}
+                      </Stack>
+                    </Box>
+                  )}
+                </CardContent>
+              </Card>
+            </>
+          )}
+        </Stack>
+      </Container>
+
+      {/* Delete Task Confirmation Dialog */}
+      <Dialog open={Boolean(taskToDelete)} onClose={() => setTaskToDelete(null)}>
+        <DialogTitle>מחיקת משימה</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            האם למחוק את המשימה &quot;{taskToDelete?.title}&quot;?
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setTaskToDelete(null)} color="inherit">
+            ביטול
+          </Button>
+          <Button onClick={handleConfirmDeleteTask} color="error" variant="contained">
+            מחיקה
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Box>
   );
 }

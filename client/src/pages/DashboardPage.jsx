@@ -1,5 +1,39 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Chip,
+  CircularProgress,
+  Container,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  Grid,
+  LinearProgress,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TextField,
+  Typography,
+} from '@mui/material';
+import AssignmentOutlinedIcon from '@mui/icons-material/AssignmentOutlined';
+import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
+import TrendingUpIcon from '@mui/icons-material/TrendingUp';
+import AddIcon from '@mui/icons-material/Add';
+import SaveIcon from '@mui/icons-material/Save';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { apiRequest, clearAuth } from '../api/client';
 import Navbar from '../components/Navbar';
 
@@ -15,6 +49,9 @@ export default function DashboardPage() {
   const [courseDescription, setCourseDescription] = useState('');
   const [editingCourseId, setEditingCourseId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // Delete confirmation dialog state
+  const [courseToDelete, setCourseToDelete] = useState(null);
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -104,18 +141,17 @@ export default function DashboardPage() {
     }
   }
 
-  async function handleDeleteCourse(course) {
-    const confirmed = window.confirm(
-      `למחוק את הקורס "${course.name}"? פעולה זו תמחק גם את כל המשימות המשויכות אליו.`
-    );
-    if (!confirmed) return;
-
+  async function handleConfirmDeleteCourse() {
+    if (!courseToDelete) return;
+    const target = courseToDelete;
+    setCourseToDelete(null);
     setError('');
+
     try {
-      await apiRequest(`/api/courses/${course._id}`, { method: 'DELETE' });
-      setCourses((prev) => prev.filter((c) => c._id !== course._id));
-      setAllTasks((prev) => prev.filter((t) => t.courseId !== course._id));
-      if (editingCourseId === course._id) {
+      await apiRequest(`/api/courses/${target._id}`, { method: 'DELETE' });
+      setCourses((prev) => prev.filter((c) => c._id !== target._id));
+      setAllTasks((prev) => prev.filter((t) => t.courseId !== target._id));
+      if (editingCourseId === target._id) {
         resetForm();
       }
     } catch (err) {
@@ -134,123 +170,309 @@ export default function DashboardPage() {
   const completionPercent = totalTasks === 0 ? 0 : Math.round((completedTasks / totalTasks) * 100);
 
   return (
-    <div className="page">
+    <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
       <Navbar />
-      <main className="container main-content">
-        <h1 className="page-title">לוח בקרה</h1>
+      <Container maxWidth="lg" sx={{ py: 4 }}>
+        <Stack spacing={3}>
+          <Box>
+            <Typography variant="h4" component="h1">
+              לוח בקרה
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              סיכום התקדמות הלימודים וניהול הקורסים האישיים שלך
+            </Typography>
+          </Box>
 
-        {error && <div className="alert alert-error">{error}</div>}
+          {error && <Alert severity="error">{error}</Alert>}
 
-        <section className="stats-grid" aria-label="נתוני התקדמות">
-          <div className="stat-card card">
-            <span className="stat-label">משימות פתוחות</span>
-            <strong className="stat-value">{openTasks}</strong>
-          </div>
-          <div className="stat-card card">
-            <span className="stat-label">משימות שהושלמו</span>
-            <strong className="stat-value">{completedTasks}</strong>
-          </div>
-          <div className="stat-card card">
-            <span className="stat-label">אחוז השלמה</span>
-            <strong className="stat-value">{completionPercent}%</strong>
-          </div>
-        </section>
+          {/* Progress Stats */}
+          <Grid container spacing={2.5}>
+            <Grid item xs={12} sm={4}>
+              <Card sx={{ height: '100%' }}>
+                <CardContent
+                  sx={{
+                    height: '100%',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <Stack direction="row" justifyContent="space-between" alignItems="center">
+                    <Box>
+                      <Typography variant="body2" color="text.secondary" gutterBottom>
+                        משימות פתוחות
+                      </Typography>
+                      <Typography variant="h4" sx={{ fontWeight: 700 }}>
+                        {openTasks}
+                      </Typography>
+                    </Box>
+                    <Box
+                      sx={{
+                        width: 44,
+                        height: 44,
+                        borderRadius: 2,
+                        bgcolor: '#fef3c7',
+                        color: '#b45309',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <AssignmentOutlinedIcon />
+                    </Box>
+                  </Stack>
+                </CardContent>
+              </Card>
+            </Grid>
 
-        <section className="card section">
-          <h2 className="section-title">
-            {editingCourseId ? 'עריכת קורס' : 'הוספת קורס חדש'}
-          </h2>
-          <form onSubmit={handleSubmitCourse} className="form form-inline">
-            <label className="field">
-              <span>שם הקורס</span>
-              <input
-                type="text"
-                value={courseName}
-                onChange={(e) => setCourseName(e.target.value)}
-                placeholder="לדוגמה: JavaScript"
-                required
-              />
-            </label>
-            <label className="field field-grow">
-              <span>תיאור קצר</span>
-              <input
-                type="text"
-                value={courseDescription}
-                onChange={(e) => setCourseDescription(e.target.value)}
-                placeholder="תיאור הקורס (לא חובה)"
-              />
-            </label>
-            <div className="form-actions">
-              <button type="submit" className="btn btn-primary" disabled={submitting}>
-                {submitting ? 'שומר...' : editingCourseId ? 'שמירת שינויים' : 'הוספת קורס'}
-              </button>
-              {editingCourseId && (
-                <button type="button" className="btn btn-secondary" onClick={resetForm}>
-                  ביטול
-                </button>
+            <Grid item xs={12} sm={4}>
+              <Card sx={{ height: '100%' }}>
+                <CardContent
+                  sx={{
+                    height: '100%',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <Stack direction="row" justifyContent="space-between" alignItems="center">
+                    <Box>
+                      <Typography variant="body2" color="text.secondary" gutterBottom>
+                        משימות שהושלמו
+                      </Typography>
+                      <Typography variant="h4" sx={{ fontWeight: 700 }}>
+                        {completedTasks}
+                      </Typography>
+                    </Box>
+                    <Box
+                      sx={{
+                        width: 44,
+                        height: 44,
+                        borderRadius: 2,
+                        bgcolor: '#dcfce7',
+                        color: '#15803d',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <CheckCircleOutlineIcon />
+                    </Box>
+                  </Stack>
+                </CardContent>
+              </Card>
+            </Grid>
+
+            <Grid item xs={12} sm={4}>
+              <Card sx={{ height: '100%' }}>
+                <CardContent
+                  sx={{
+                    height: '100%',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <Stack direction="row" justifyContent="space-between" alignItems="center">
+                    <Box sx={{ flex: 1 }}>
+                      <Typography variant="body2" color="text.secondary" gutterBottom>
+                        אחוז השלמה
+                      </Typography>
+                      <Typography variant="h4" sx={{ fontWeight: 700 }}>
+                        {completionPercent}%
+                      </Typography>
+                    </Box>
+                    <Box
+                      sx={{
+                        width: 44,
+                        height: 44,
+                        borderRadius: 2,
+                        bgcolor: '#dbeafe',
+                        color: '#1d4ed8',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <TrendingUpIcon />
+                    </Box>
+                  </Stack>
+                  <LinearProgress
+                    variant="determinate"
+                    value={completionPercent}
+                    sx={{ mt: 1.5, height: 6, borderRadius: 3 }}
+                  />
+                </CardContent>
+              </Card>
+            </Grid>
+          </Grid>
+
+          {/* Add / Edit Course */}
+          <Card>
+            <CardContent sx={{ p: 3 }}>
+              <Typography variant="h6" gutterBottom>
+                {editingCourseId ? 'עריכת קורס' : 'הוספת קורס חדש'}
+              </Typography>
+              <Box component="form" onSubmit={handleSubmitCourse}>
+                <Stack
+                  direction={{ xs: 'column', md: 'row' }}
+                  spacing={2}
+                  alignItems={{ xs: 'stretch', md: 'center' }}
+                >
+                  <TextField
+                    label="שם הקורס"
+                    value={courseName}
+                    onChange={(e) => setCourseName(e.target.value)}
+                    placeholder="לדוגמה: JavaScript"
+                    required
+                    size="small"
+                    sx={{ minWidth: { md: 240 } }}
+                  />
+                  <TextField
+                    label="תיאור קצר"
+                    value={courseDescription}
+                    onChange={(e) => setCourseDescription(e.target.value)}
+                    placeholder="תיאור הקורס (לא חובה)"
+                    size="small"
+                    fullWidth
+                  />
+                  <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+                    <Button
+                      type="submit"
+                      variant="contained"
+                      disabled={submitting}
+                      startIcon={editingCourseId ? <SaveIcon /> : <AddIcon />}
+                    >
+                      {submitting
+                        ? 'שומר...'
+                        : editingCourseId
+                        ? 'שמירת שינויים'
+                        : 'הוספת קורס'}
+                    </Button>
+                    {editingCourseId && (
+                      <Button variant="outlined" color="inherit" onClick={resetForm}>
+                        ביטול
+                      </Button>
+                    )}
+                  </Stack>
+                </Stack>
+              </Box>
+            </CardContent>
+          </Card>
+
+          {/* Courses Table */}
+          <Card>
+            <CardContent sx={{ p: 3 }}>
+              <Typography variant="h6" gutterBottom>
+                הקורסים שלי
+              </Typography>
+
+              {loading ? (
+                <Stack alignItems="center" sx={{ py: 5 }}>
+                  <CircularProgress size={32} />
+                  <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
+                    טוען קורסים...
+                  </Typography>
+                </Stack>
+              ) : courses.length === 0 ? (
+                <Box sx={{ py: 4, textAlign: 'center' }}>
+                  <Typography color="text.secondary">
+                    אין עדיין קורסים. הוסיפו את הקורס הראשון שלכם למעלה.
+                  </Typography>
+                </Box>
+              ) : (
+                <TableContainer>
+                  <Table>
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>שם הקורס</TableCell>
+                        <TableCell>תיאור</TableCell>
+                        <TableCell>משימות</TableCell>
+                        <TableCell align="left">פעולות</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {courses.map((course) => {
+                        const courseTasks = allTasks.filter((t) => t.courseId === course._id);
+                        const doneCount = courseTasks.filter((t) => t.completed).length;
+                        const allDone = courseTasks.length > 0 && doneCount === courseTasks.length;
+
+                        return (
+                          <TableRow key={course._id} hover>
+                            <TableCell sx={{ fontWeight: 600 }}>{course.name}</TableCell>
+                            <TableCell sx={{ color: 'text.secondary' }}>
+                              {course.description || '—'}
+                            </TableCell>
+                            <TableCell>
+                              <Chip
+                                size="small"
+                                label={`${doneCount} / ${courseTasks.length} הושלמו`}
+                                color={allDone ? 'success' : 'default'}
+                                variant={allDone ? 'filled' : 'outlined'}
+                              />
+                            </TableCell>
+                            <TableCell align="left">
+                              <Stack direction="row" spacing={1} justifyContent="flex-end">
+                                <Button
+                                  component={RouterLink}
+                                  to={`/courses/${course._id}`}
+                                  variant="contained"
+                                  size="small"
+                                  startIcon={<OpenInNewIcon fontSize="small" />}
+                                >
+                                  כניסה
+                                </Button>
+                                <Button
+                                  variant="outlined"
+                                  color="inherit"
+                                  size="small"
+                                  startIcon={<EditOutlinedIcon fontSize="small" />}
+                                  onClick={() => startEdit(course)}
+                                  sx={{ borderColor: 'divider' }}
+                                >
+                                  עריכה
+                                </Button>
+                                <Button
+                                  variant="outlined"
+                                  color="error"
+                                  size="small"
+                                  startIcon={<DeleteOutlineIcon fontSize="small" />}
+                                  onClick={() => setCourseToDelete(course)}
+                                >
+                                  מחיקה
+                                </Button>
+                              </Stack>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
               )}
-            </div>
-          </form>
-        </section>
+            </CardContent>
+          </Card>
+        </Stack>
+      </Container>
 
-        <section className="card section">
-          <h2 className="section-title">הקורסים שלי</h2>
-          {loading ? (
-            <p className="muted">טוען קורסים...</p>
-          ) : courses.length === 0 ? (
-            <p className="muted">אין עדיין קורסים. הוסיפו את הקורס הראשון שלכם למעלה.</p>
-          ) : (
-            <div className="table-wrap">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>שם הקורס</th>
-                    <th>תיאור</th>
-                    <th>משימות</th>
-                    <th>פעולות</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {courses.map((course) => {
-                    const courseTasks = allTasks.filter((t) => t.courseId === course._id);
-                    const doneCount = courseTasks.filter((t) => t.completed).length;
-                    return (
-                      <tr key={course._id}>
-                        <td className="font-medium">{course.name}</td>
-                        <td className="muted">{course.description || '—'}</td>
-                        <td>
-                          {doneCount} / {courseTasks.length} הושלמו
-                        </td>
-                        <td>
-                          <div className="row-actions">
-                            <Link to={`/courses/${course._id}`} className="btn btn-primary btn-sm">
-                              כניסה
-                            </Link>
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-sm"
-                              onClick={() => startEdit(course)}
-                            >
-                              עריכה
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-danger btn-sm"
-                              onClick={() => handleDeleteCourse(course)}
-                            >
-                              מחיקה
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      </main>
-    </div>
+      {/* Delete Course Confirmation Dialog */}
+      <Dialog open={Boolean(courseToDelete)} onClose={() => setCourseToDelete(null)}>
+        <DialogTitle>מחיקת קורס</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            האם למחוק את הקורס &quot;{courseToDelete?.name}&quot;? פעולה זו תמחק גם את כל המשימות
+            המשויכות אליו.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setCourseToDelete(null)} color="inherit">
+            ביטול
+          </Button>
+          <Button onClick={handleConfirmDeleteCourse} color="error" variant="contained">
+            מחיקה
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Box>
   );
 }
