@@ -1,0 +1,24 @@
+{
+  "name": "study-planner-ai",
+  "version": "1.0.0",
+  "description": "מערכת Full Stack לניהול לימודים אישית (React + Express + MongoDB + OpenAI API). המשתמשים יכולים להירשם, להתחבר, לנהל קורסים ומשימות, לעקוב אחר התקדמות ולקבל הצעות לתוכנית לימודים מותאמת באמצעות AI.",
+  "main": "index.js",
+  "directories": {
+    "doc": "doc"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kmit79/Study-Planner-AI.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/kmit79/Study-Planner-AI/issues"
+  },
+  "homepage": "https://github.com/kmit79/Study-Planner-AI#readme"
+}
